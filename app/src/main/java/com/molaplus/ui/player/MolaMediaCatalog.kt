@@ -2,11 +2,13 @@ package com.molaplus.ui.player
 
 enum class MolaMediaCategory(val title: String) {
     TV("Canlı TV"),
-    YOUTUBE("Video"),
+    YOUTUBE("YouTube"),
     RADIO("Radyo")
 }
 
 object MolaMediaCatalog {
+    const val YOUTUBE_TR_URL = "https://www.youtube.com/?gl=TR&hl=tr&app=desktop"
+
     val tvChannels = listOf(
         MolaMediaItem("tv_trt1", "TRT 1", "Canlı TV", "CANLI", "https://www.trtizle.com/canli/tv/trt-1"),
         MolaMediaItem("tv_tabii", "tabii Canlı Kanallar", "Canlı TV", "CANLI", "https://www.tabii.com/"),
@@ -14,6 +16,7 @@ object MolaMediaCatalog {
     )
 
     val youtubeItems = listOf(
+        MolaMediaItem("yt_home", "YouTube Türkiye", "YouTube", "İZLE", YOUTUBE_TR_URL),
         MolaMediaItem("vid_tabii", "tabii Video", "Video", "WEB", "https://www.tabii.com/"),
         MolaMediaItem("vid_trtdinle", "TRT Dinle", "Video", "WEB", "https://www.trtdinle.com/radyolar")
     )
