@@ -28,6 +28,7 @@ import com.molaplus.ui.settings.MolaSettingsScreen
 import com.molaplus.ui.speed.MolaSpeedometerScreen
 import com.molaplus.ui.theme.MolaPlusTheme
 import com.molaplus.voice.MolaVoiceAssistant
+import com.molaplus.update.MolaUpdateChecker
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -212,6 +213,8 @@ class MainActivity : ComponentActivity() {
                         drivingAlertsEnabled = uiState.drivingAlertsEnabled,
                         steeringKeyAction = uiState.steeringKeyAction,
                         isAutoHealthy = uiState.isAutoHealthy,
+                    currentVersion = MolaUpdateChecker.currentVersionName(this@MainActivity),
+                                        onCheckForUpdate = { MolaUpdateChecker.downloadLatestApk(this@MainActivity) },
                         onAccentChange = vm::setAccentColor,
                         onUseMilesChange = vm::setUseMiles,
                         onDrivingAlertsChange = vm::setDrivingAlerts,
