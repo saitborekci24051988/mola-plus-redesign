@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.molaplus.data.MolaPreferencesRepository
+import com.molaplus.location.MolaSpeedTracker
 import com.molaplus.ui.MolaViewModel
 import com.molaplus.ui.home.MolaHomeScreen
 import com.molaplus.ui.home.MolaModule
@@ -21,19 +22,29 @@ import com.molaplus.ui.player.MolaMediaItem
 import com.molaplus.ui.player.MolaPlayerScreen
 import com.molaplus.ui.player.MolaPlayerUiState
 import com.molaplus.ui.settings.MolaSettingsScreen
+import com.molaplus.ui.speed.MolaSpeedometerScreen
 import com.molaplus.ui.theme.MolaPlusTheme
 import com.molaplus.voice.MolaVoiceAssistant
+import kotlin.math.roundToInt
 
-private enum class MolaDestination { HOME, SETTINGS, PLAYER, MAPS_WEB }
+private enum class MolaDestination { HOME, SETTINGS, PLAYER, MAPS_WEB, SPEEDOMETER }
 
 class MainActivity : ComponentActivity() {
     private var voiceAssistant: MolaVoiceAssistant? = null
+    private var speedTracker: MolaSpeedTracker? = null
     private var onMicPermissionGranted: (() -> Unit)? = null
+    private var onLocationPermissionResult: ((Boolean) -> Unit)? = null
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) onMicPermissionGranted?.invoke()
+    }
+
+    private val locationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onLocationPermissionResult?.invoke(granted)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,6 +58,13 @@ class MainActivity : ComponentActivity() {
             val vm: MolaViewModel = viewModel(factory = factory)
             val uiState by vm.uiState.collectAsStateWithLifecycle()
             var destination by remember { mutableStateOf(MolaDestination.HOME) }
+            var currentSpeedKmh by remember { mutableIntStateOf(0) }
+            var maxSpeedKmh by remember { mutableIntStateOf(0) }
+            var hasLocationPerm by remember {
+                mutableStateOf(
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                )
+            }
             var playerState by remember {
                 mutableStateOf(
                     MolaPlayerUiState(
@@ -61,13 +79,26 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            DisposableEffect(hasLocationPerm, uiState.homeState.useMiles) {
+                val tracker = MolaSpeedTracker(applicationContext) { kmh ->
+                    currentSpeedKmh = kmh
+                    if (kmh > maxSpeedKmh) maxSpeedKmh = kmh
+                    val displayed = if (uiState.homeState.useMiles) (kmh * 0.621371f).roundToInt() else kmh
+                    vm.updateSpeedAndWeather(displayed, uiState.homeState.weatherLabel)
+                }
+                speedTracker = tracker
+                if (hasLocationPerm) tracker.start()
+                onDispose {
+                    tracker.stop()
+                    speedTracker = null
+                }
+            }
+
             DisposableEffect(Unit) {
                 val assistant = MolaVoiceAssistant(
                     context = applicationContext,
                     onListeningChanged = { listening ->
-                        if (uiState.homeState.isAssistantListening != listening) {
-                            vm.toggleVoiceAssistant()
-                        }
+                        if (uiState.homeState.isAssistantListening != listening) vm.toggleVoiceAssistant()
                     },
                     onCommand = { cmd ->
                         when (cmd) {
@@ -94,23 +125,22 @@ class MainActivity : ComponentActivity() {
                                 MolaModule.SETTINGS -> MolaDestination.SETTINGS
                                 MolaModule.TV, MolaModule.YOUTUBE, MolaModule.RADIO -> MolaDestination.PLAYER
                                 MolaModule.MAPS_WEB -> MolaDestination.MAPS_WEB
+                                MolaModule.SPEEDOMETER -> MolaDestination.SPEEDOMETER
                             }
                         },
                         onVoiceAssistantClick = {
                             val startAction = {
                                 val assistant = voiceAssistant
                                 if (assistant != null) {
-                                    if (uiState.homeState.isAssistantListening) {
-                                        assistant.stopListening()
-                                    } else {
+                                    if (uiState.homeState.isAssistantListening) assistant.stopListening()
+                                    else {
                                         assistant.speak(assistant.greetingForTimeOfDay())
                                         assistant.startListening()
                                     }
                                 }
                             }
-                            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                startAction()
-                            } else {
+                            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startAction()
+                            else {
                                 onMicPermissionGranted = startAction
                                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
@@ -144,6 +174,21 @@ class MainActivity : ComponentActivity() {
                         onSelectUpNext = { item -> playerState = playerState.copy(title = item.title, subtitle = item.channelOrSource) }
                     )
                     MolaDestination.MAPS_WEB -> MolaMapsWebScreen(
+                        onBack = { destination = MolaDestination.HOME }
+                    )
+                    MolaDestination.SPEEDOMETER -> MolaSpeedometerScreen(
+                        speedKmh = currentSpeedKmh,
+                        maxSpeedKmh = maxSpeedKmh,
+                        useMiles = uiState.homeState.useMiles,
+                        hasLocationPermission = hasLocationPerm,
+                        onRequestPermission = {
+                            onLocationPermissionResult = { granted ->
+                                hasLocationPerm = granted
+                                if (granted) speedTracker?.start()
+                            }
+                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        },
+                        onResetMaxSpeed = { maxSpeedKmh = 0 },
                         onBack = { destination = MolaDestination.HOME }
                     )
                 }
