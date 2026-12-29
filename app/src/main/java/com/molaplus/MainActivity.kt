@@ -19,6 +19,8 @@ import com.molaplus.ui.MolaViewModel
 import com.molaplus.ui.home.MolaHomeScreen
 import com.molaplus.ui.home.MolaModule
 import com.molaplus.ui.maps.MolaMapsWebScreen
+import com.molaplus.ui.player.MolaMediaCatalog
+import com.molaplus.ui.player.MolaMediaCategory
 import com.molaplus.ui.player.MolaMediaItem
 import com.molaplus.ui.player.MolaPlayerScreen
 import com.molaplus.ui.player.MolaPlayerUiState
@@ -26,6 +28,7 @@ import com.molaplus.ui.settings.MolaSettingsScreen
 import com.molaplus.ui.speed.MolaSpeedometerScreen
 import com.molaplus.ui.theme.MolaPlusTheme
 import com.molaplus.voice.MolaVoiceAssistant
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private enum class MolaDestination { HOME, SETTINGS, PLAYER, MAPS_WEB, SPEEDOMETER }
@@ -61,6 +64,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: MolaViewModel = viewModel(factory = factory)
             val uiState by vm.uiState.collectAsStateWithLifecycle()
+            val scope = rememberCoroutineScope()
             var destination by remember { mutableStateOf(MolaDestination.HOME) }
             var currentSpeedKmh by remember { mutableIntStateOf(0) }
             var maxSpeedKmh by remember { mutableIntStateOf(0) }
@@ -70,26 +74,58 @@ class MainActivity : ComponentActivity() {
                 )
             }
             var playerState by remember {
+                val first = MolaMediaCatalog.radioStations.first()
                 mutableStateOf(
                     MolaPlayerUiState(
-                        title = "Mola+ Yayın",
-                        subtitle = "TV / YouTube",
-                        upNext = listOf(
-                            MolaMediaItem("1", "Canlı Haber", "TV", "CANLI"),
-                            MolaMediaItem("2", "Yol Müzikleri", "YouTube", "42:10"),
-                            MolaMediaItem("3", "Son Dinlenen Radyo", "Radyo", "CANLI")
-                        )
+                        title = first.title,
+                        subtitle = first.channelOrSource,
+                        currentUrl = first.url,
+                        isPlaying = false,
+                        upNext = MolaMediaCatalog.radioStations
                     )
                 )
+            }
+
+            fun openCategory(category: MolaMediaCategory) {
+                val list = MolaMediaCatalog.itemsFor(category)
+                val first = list.first()
+                playerState = playerState.copy(
+                    title = first.title,
+                    subtitle = first.channelOrSource,
+                    currentUrl = first.url,
+                    isPlaying = true,
+                    upNext = list
+                )
+                if (category == MolaMediaCategory.RADIO) {
+                    scope.launch { repo.setLastRadioStation(first.title) }
+                }
+                destination = MolaDestination.PLAYER
+            }
+
+            fun playItem(item: MolaMediaItem) {
+                playerState = playerState.copy(
+                    title = item.title,
+                    subtitle = item.channelOrSource,
+                    currentUrl = item.url,
+                    isPlaying = true
+                )
+                if (item.channelOrSource == "Radyo") {
+                    scope.launch { repo.setLastRadioStation(item.title) }
+                }
+            }
+
+            fun nextInList() {
+                val list = playerState.upNext
+                if (list.isEmpty()) return
+                val idx = list.indexOfFirst { it.title == playerState.title }
+                playItem(list[(idx + 1) % list.size])
             }
 
             DisposableEffect(Unit) {
                 manager.observeConnection(this@MainActivity) { isConnected, _ ->
                     vm.updateAutoHealth(isConnected = isConnected, isHealthy = true)
                 }
-                onDispose {
-                    manager.stopObserving()
-                }
+                onDispose { manager.stopObserving() }
             }
 
             DisposableEffect(hasLocationPerm, uiState.homeState.useMiles) {
@@ -115,7 +151,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onCommand = { cmd ->
                         when (cmd) {
-                            "tv", "youtube", "radio" -> destination = MolaDestination.PLAYER
+                            "tv" -> openCategory(MolaMediaCategory.TV)
+                            "youtube" -> openCategory(MolaMediaCategory.YOUTUBE)
+                            "radio" -> openCategory(MolaMediaCategory.RADIO)
                             "maps" -> destination = MolaDestination.MAPS_WEB
                             "settings" -> destination = MolaDestination.SETTINGS
                             "pause" -> playerState = playerState.copy(isPlaying = false)
@@ -132,13 +170,18 @@ class MainActivity : ComponentActivity() {
             MolaPlusTheme(accentColor = uiState.accentColor) {
                 when (destination) {
                     MolaDestination.HOME -> MolaHomeScreen(
-                        state = uiState.homeState,
+                        state = uiState.homeState.copy(
+                            nowPlayingTitle = playerState.title,
+                            isPlaying = playerState.isPlaying
+                        ),
                         onModuleClick = { module ->
-                            destination = when (module) {
-                                MolaModule.SETTINGS -> MolaDestination.SETTINGS
-                                MolaModule.TV, MolaModule.YOUTUBE, MolaModule.RADIO -> MolaDestination.PLAYER
-                                MolaModule.MAPS_WEB -> MolaDestination.MAPS_WEB
-                                MolaModule.SPEEDOMETER -> MolaDestination.SPEEDOMETER
+                            when (module) {
+                                MolaModule.SETTINGS -> destination = MolaDestination.SETTINGS
+                                MolaModule.TV -> openCategory(MolaMediaCategory.TV)
+                                MolaModule.YOUTUBE -> openCategory(MolaMediaCategory.YOUTUBE)
+                                MolaModule.RADIO -> openCategory(MolaMediaCategory.RADIO)
+                                MolaModule.MAPS_WEB -> destination = MolaDestination.MAPS_WEB
+                                MolaModule.SPEEDOMETER -> destination = MolaDestination.SPEEDOMETER
                             }
                         },
                         onVoiceAssistantClick = {
@@ -158,8 +201,10 @@ class MainActivity : ComponentActivity() {
                                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         },
-                        onPlayPauseClick = vm::togglePlayPause,
-                        onNextTrackClick = {}
+                        onPlayPauseClick = {
+                            playerState = playerState.copy(isPlaying = !playerState.isPlaying)
+                        },
+                        onNextTrackClick = { nextInList() }
                     )
                     MolaDestination.SETTINGS -> MolaSettingsScreen(
                         selectedAccent = uiState.accentColor,
@@ -178,13 +223,13 @@ class MainActivity : ComponentActivity() {
                         state = playerState,
                         onBack = { destination = MolaDestination.HOME },
                         onTogglePlayPause = { playerState = playerState.copy(isPlaying = !playerState.isPlaying) },
-                        onNextClick = {},
+                        onNextClick = { nextInList() },
                         onToggleRepeat = { playerState = playerState.copy(isRepeatEnabled = !playerState.isRepeatEnabled) },
                         onToggleSubtitles = { playerState = playerState.copy(subtitlesEnabled = !playerState.subtitlesEnabled) },
-                        onCycleQuality = { playerState = playerState.copy(quality = when (playerState.quality) { "480p" -> "720p"; "720p" -> "1080p"; else -> "480p" }) },
+                        onCycleQuality = { playerState = playerState.copy(quality = when (playerState.quality) { "Oto" -> "480p"; "480p" -> "720p"; "720p" -> "1080p"; else -> "Oto" }) },
                         onCycleSpeed = { playerState = playerState.copy(speed = when (playerState.speed) { "1x" -> "1.25x"; "1.25x" -> "1.5x"; "1.5x" -> "2x"; else -> "1x" }) },
                         onCycleSleepTimer = { playerState = playerState.copy(sleepTimerMinutes = when (playerState.sleepTimerMinutes) { null -> 15; 15 -> 30; 30 -> 60; else -> null }) },
-                        onSelectUpNext = { item -> playerState = playerState.copy(title = item.title, subtitle = item.channelOrSource) }
+                        onSelectUpNext = { item -> playItem(item) }
                     )
                     MolaDestination.MAPS_WEB -> MolaMapsWebScreen(
                         onBack = { destination = MolaDestination.HOME }
