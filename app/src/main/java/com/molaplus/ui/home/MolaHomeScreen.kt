@@ -29,6 +29,7 @@ enum class MolaModule(val title: String, val subtitle: String, val icon: ImageVe
     YOUTUBE("Video", "YouTube oynatıcı", Icons.Rounded.PlayCircle),
     RADIO("Radyo", "Son dinlenen", Icons.Rounded.Radio),
     MAPS_WEB("Harita & Web", "Rota ve arama", Icons.Rounded.Map),
+    SPEEDOMETER("Hız", "Canlı gösterge", Icons.Rounded.Speed),
     SETTINGS("Ayarlar", "Renk ve araç", Icons.Rounded.Tune)
 }
 
@@ -62,7 +63,7 @@ fun MolaHomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Column(modifier = Modifier.weight(0.42f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                    MolaStatusHeader(state)
+                    MolaStatusHeader(state) { onModuleClick(MolaModule.SPEEDOMETER) }
                     Spacer(modifier = Modifier.height(12.dp))
                     MolaVoiceAssistantCard(state.isAssistantListening, onVoiceAssistantClick)
                     Spacer(modifier = Modifier.height(12.dp))
@@ -75,7 +76,7 @@ fun MolaHomeScreen(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                MolaStatusHeader(state)
+                MolaStatusHeader(state) { onModuleClick(MolaModule.SPEEDOMETER) }
                 MolaVoiceAssistantCard(state.isAssistantListening, onVoiceAssistantClick)
                 MolaModuleGrid(2, onModuleClick, Modifier.weight(1f))
                 MolaNowPlayingBar(state, onPlayPauseClick, onNextTrackClick)
@@ -85,7 +86,7 @@ fun MolaHomeScreen(
 }
 
 @Composable
-private fun MolaStatusHeader(state: MolaHomeUiState) {
+private fun MolaStatusHeader(state: MolaHomeUiState, onSpeedClick: () -> Unit) {
     val unit = if (state.useMiles) "mph" else "km/s"
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column {
@@ -95,7 +96,12 @@ private fun MolaStatusHeader(state: MolaHomeUiState) {
                 Text(if (state.isCarConnected) "Araç ekranı bağlı" else "Telefon modu", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Surface(
+            modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onSpeedClick),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
             Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("${state.speedValue} $unit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text(state.weatherLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
