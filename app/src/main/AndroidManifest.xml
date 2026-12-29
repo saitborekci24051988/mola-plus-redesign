@@ -9,7 +9,9 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.MolaPlus">
-        <activity
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+            <activity
             android:name=".MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
@@ -18,5 +20,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+            <service android:name=".auto.MolaCarAppService" android:exported="true"><intent-filter><action android:name="androidx.car.app.CarAppService" /><category android:name="androidx.car.app.category.IOT" /></intent-filter></service>
     </application>
 </manifest>
