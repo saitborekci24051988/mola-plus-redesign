@@ -1,9 +1,13 @@
 package com.molaplus
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,10 +22,20 @@ import com.molaplus.ui.player.MolaPlayerScreen
 import com.molaplus.ui.player.MolaPlayerUiState
 import com.molaplus.ui.settings.MolaSettingsScreen
 import com.molaplus.ui.theme.MolaPlusTheme
+import com.molaplus.voice.MolaVoiceAssistant
 
 private enum class MolaDestination { HOME, SETTINGS, PLAYER, MAPS_WEB }
 
 class MainActivity : ComponentActivity() {
+    private var voiceAssistant: MolaVoiceAssistant? = null
+    private var onMicPermissionGranted: (() -> Unit)? = null
+
+    private val micPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) onMicPermissionGranted?.invoke()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repo = MolaPreferencesRepository(applicationContext)
@@ -46,6 +60,31 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             }
+
+            DisposableEffect(Unit) {
+                val assistant = MolaVoiceAssistant(
+                    context = applicationContext,
+                    onListeningChanged = { listening ->
+                        if (uiState.homeState.isAssistantListening != listening) {
+                            vm.toggleVoiceAssistant()
+                        }
+                    },
+                    onCommand = { cmd ->
+                        when (cmd) {
+                            "tv", "youtube", "radio" -> destination = MolaDestination.PLAYER
+                            "maps" -> destination = MolaDestination.MAPS_WEB
+                            "settings" -> destination = MolaDestination.SETTINGS
+                            "pause" -> playerState = playerState.copy(isPlaying = false)
+                        }
+                    }
+                )
+                voiceAssistant = assistant
+                onDispose {
+                    assistant.release()
+                    voiceAssistant = null
+                }
+            }
+
             MolaPlusTheme(accentColor = uiState.accentColor) {
                 when (destination) {
                     MolaDestination.HOME -> MolaHomeScreen(
@@ -57,7 +96,25 @@ class MainActivity : ComponentActivity() {
                                 MolaModule.MAPS_WEB -> MolaDestination.MAPS_WEB
                             }
                         },
-                        onVoiceAssistantClick = vm::toggleVoiceAssistant,
+                        onVoiceAssistantClick = {
+                            val startAction = {
+                                val assistant = voiceAssistant
+                                if (assistant != null) {
+                                    if (uiState.homeState.isAssistantListening) {
+                                        assistant.stopListening()
+                                    } else {
+                                        assistant.speak(assistant.greetingForTimeOfDay())
+                                        assistant.startListening()
+                                    }
+                                }
+                            }
+                            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                startAction()
+                            } else {
+                                onMicPermissionGranted = startAction
+                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
                         onPlayPauseClick = vm::togglePlayPause,
                         onNextTrackClick = {}
                     )
@@ -86,7 +143,9 @@ class MainActivity : ComponentActivity() {
                         onCycleSleepTimer = { playerState = playerState.copy(sleepTimerMinutes = when (playerState.sleepTimerMinutes) { null -> 15; 15 -> 30; 30 -> 60; else -> null }) },
                         onSelectUpNext = { item -> playerState = playerState.copy(title = item.title, subtitle = item.channelOrSource) }
                     )
-                MolaDestination.MAPS_WEB -> MolaMapsWebScreen(onBack = { destination = MolaDestination.HOME })
+                    MolaDestination.MAPS_WEB -> MolaMapsWebScreen(
+                        onBack = { destination = MolaDestination.HOME }
+                    )
                 }
             }
         }
