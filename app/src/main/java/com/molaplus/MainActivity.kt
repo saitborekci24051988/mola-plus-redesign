@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.molaplus.auto.MolaAutoManager
 import com.molaplus.data.MolaPreferencesRepository
 import com.molaplus.location.MolaSpeedTracker
 import com.molaplus.ui.MolaViewModel
@@ -32,6 +33,7 @@ private enum class MolaDestination { HOME, SETTINGS, PLAYER, MAPS_WEB, SPEEDOMET
 class MainActivity : ComponentActivity() {
     private var voiceAssistant: MolaVoiceAssistant? = null
     private var speedTracker: MolaSpeedTracker? = null
+    private var autoManager: MolaAutoManager? = null
     private var onMicPermissionGranted: (() -> Unit)? = null
     private var onLocationPermissionResult: ((Boolean) -> Unit)? = null
 
@@ -50,6 +52,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repo = MolaPreferencesRepository(applicationContext)
+        val manager = MolaAutoManager(this)
+        autoManager = manager
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = MolaViewModel(repo) as T
@@ -77,6 +81,15 @@ class MainActivity : ComponentActivity() {
                         )
                     )
                 )
+            }
+
+            DisposableEffect(Unit) {
+                manager.observeConnection(this@MainActivity) { isConnected, _ ->
+                    vm.updateAutoHealth(isConnected = isConnected, isHealthy = true)
+                }
+                onDispose {
+                    manager.stopObserving()
+                }
             }
 
             DisposableEffect(hasLocationPerm, uiState.homeState.useMiles) {
@@ -158,7 +171,7 @@ class MainActivity : ComponentActivity() {
                         onUseMilesChange = vm::setUseMiles,
                         onDrivingAlertsChange = vm::setDrivingAlerts,
                         onSteeringKeyChange = vm::setSteeringKeyAction,
-                        onRepairAndroidAuto = {},
+                        onRepairAndroidAuto = { autoManager?.openAndroidAutoSettings() },
                         onBack = { destination = MolaDestination.HOME }
                     )
                     MolaDestination.PLAYER -> MolaPlayerScreen(
