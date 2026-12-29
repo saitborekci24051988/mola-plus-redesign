@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mola_background">#0E0F12</color>
+    <color name="mola_surface">#16181D</color>
+    <color name="mola_surface_elevated">#1E2128</color>
+    <color name="mola_outline">#323744</color>
+    <color name="mola_text_primary">#F3F4F6</color>
+    <color name="mola_text_secondary">#9CA3AF</color>
+    <color name="mola_primary">#E07A38</color>
+    <color name="mola_on_primary">#140D08</color>
+    <color name="mola_primary_container">#43230F</color>
+    <color name="mola_accent_ocean">#38BDF8</color>
+    <color name="mola_accent_emerald">#34D399</color>
+    <color name="mola_accent_amber">#FBBF24</color>
+    <color name="mola_accent_ruby">#FB7185</color>
+    <color name="mola_status_success">#34D399</color>
+    <color name="mola_status_warning">#FBBF24</color>
+    <color name="mola_status_error">#F87171</color>
+</resources>
