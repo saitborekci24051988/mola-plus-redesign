@@ -35,11 +35,13 @@ fun MolaSettingsScreen(
     drivingAlertsEnabled: Boolean,
     steeringKeyAction: SteeringKeyAction,
     isAutoHealthy: Boolean,
+currentVersion: String = "1.6",
     onAccentChange: (Color) -> Unit,
     onUseMilesChange: (Boolean) -> Unit,
     onDrivingAlertsChange: (Boolean) -> Unit,
     onSteeringKeyChange: (SteeringKeyAction) -> Unit,
     onRepairAndroidAuto: () -> Unit,
+    onCheckForUpdate: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -78,7 +80,20 @@ fun MolaSettingsScreen(
                         Text(if (isAutoHealthy) "Android Auto hazır" else "Android Auto onarımı gerekli", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                         Text(if (isAutoHealthy) "Araç ekranında görünür durumda" else "Ayarlarınız silinmeden onarılır", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (!isAutoHealthy) { Button(onClick = onRepairAndroidAuto) { Text("Onar") } }
+                                  Button(onClick = onRepairAndroidAuto) { Text("Ayarlar") }
+                }
+            }
+            SettingsSectionCard("Uygulama güncellemesi") {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Mola+ v$currentVersion", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text("En son sürüm APK dosyasını GitHub'dan indir", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Button(onClick = onCheckForUpdate) {
+                        Icon(Icons.Rounded.SystemUpdate, null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Güncelle")
+                    }
                 }
             }
             SettingsSectionCard("Ekran rengi") {
