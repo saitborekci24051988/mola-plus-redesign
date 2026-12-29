@@ -12,13 +12,14 @@ import com.molaplus.data.MolaPreferencesRepository
 import com.molaplus.ui.MolaViewModel
 import com.molaplus.ui.home.MolaHomeScreen
 import com.molaplus.ui.home.MolaModule
+import com.molaplus.ui.maps.MolaMapsWebScreen
 import com.molaplus.ui.player.MolaMediaItem
 import com.molaplus.ui.player.MolaPlayerScreen
 import com.molaplus.ui.player.MolaPlayerUiState
 import com.molaplus.ui.settings.MolaSettingsScreen
 import com.molaplus.ui.theme.MolaPlusTheme
 
-private enum class MolaDestination { HOME, SETTINGS, PLAYER }
+private enum class MolaDestination { HOME, SETTINGS, PLAYER, MAPS_WEB }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,7 +54,7 @@ class MainActivity : ComponentActivity() {
                             destination = when (module) {
                                 MolaModule.SETTINGS -> MolaDestination.SETTINGS
                                 MolaModule.TV, MolaModule.YOUTUBE, MolaModule.RADIO -> MolaDestination.PLAYER
-                                MolaModule.MAPS_WEB -> MolaDestination.HOME
+                                MolaModule.MAPS_WEB -> MolaDestination.MAPS_WEB
                             }
                         },
                         onVoiceAssistantClick = vm::toggleVoiceAssistant,
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
                         onCycleSleepTimer = { playerState = playerState.copy(sleepTimerMinutes = when (playerState.sleepTimerMinutes) { null -> 15; 15 -> 30; 30 -> 60; else -> null }) },
                         onSelectUpNext = { item -> playerState = playerState.copy(title = item.title, subtitle = item.channelOrSource) }
                     )
+                MolaDestination.MAPS_WEB -> MolaMapsWebScreen(onBack = { destination = MolaDestination.HOME })
                 }
             }
         }
